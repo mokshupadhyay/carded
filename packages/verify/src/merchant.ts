@@ -1,6 +1,6 @@
 import { createServer, type Server } from 'node:http';
-import { verifyOrder } from './policy.js';
-import type { Decision, Deps, Order, Policy, SignedMandate } from './types.js';
+import { verifyOrder, type Deps } from './policy.js';
+import type { Decision, Order, Policy, SignedMandate } from './types.js';
 
 export interface AuditEntry {
   at: number;
