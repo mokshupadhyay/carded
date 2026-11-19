@@ -1,0 +1,12 @@
+{
+  "name": "carded",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Agents that can buy what their owner is allowed to buy, without the shop learning who the owner is. Concordium Trusted Agents Hackathon.",
+  "workspaces": ["packages/*"],
+  "scripts": {
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "license": "MIT"
+}

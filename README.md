@@ -1,0 +1,47 @@
+# Carded
+
+Your AI agent can buy what you're allowed to buy, without the shop ever learning who you are.
+
+Built for the Concordium Trusted Agents Hackathon (Encode Club), on Concordium testnet.
+
+## The idea
+
+Merchants selling age- or region-restricted goods cannot accept AI agents today: they cannot tell whether an eligible adult stands behind the agent, and the only fix is to hand the agent your ID documents. Carded lets the merchant check three things and nothing else:
+
+1. **The agent is registered and carries a Verified by Concordium badge** (a verified human stands behind it).
+2. **The owner signed a mandate** for this agent: spend cap, allowed categories, allowed merchants, validity window.
+3. **A zero-knowledge proof from the owner's Concordium ID** says "over 18, resident in GB", bound to this exact agent, merchant, basket and a one-time nonce.
+
+The merchant learns "verified adult, UK resident" and nothing else. A stolen, shared or replayed proof is refused.
+
+## Status (honest)
+
+| Piece | State |
+|---|---|
+| `@carded/verify` policy engine: order-bound challenge, signed owner mandate, single-use nonce, 14 refusal codes | Built, 18 tests, each key check shown to fail when broken |
+| Registry adapter (Concordium Agent Registry / MCP) | Not built yet: interface only |
+| Verifier adapter (Concordium Verifier Service, `docker-compose.yml`) | Not built yet: interface only |
+| Merchant API with x402 + sponsored transactions | Not started |
+| Buyer agent on an EVM chain, linked through the key registry | Not started |
+| Demo (one purchase, four refusals), video, CCDExplorer links | Not started |
+
+Nothing here has run against Concordium testnet yet. One assumption still to verify against the live Verifier Service: that the presentation's challenge/context field cryptographically commits to our order-bound challenge.
+
+## Develop
+
+```bash
+npm install
+npm test
+npm run typecheck
+```
+
+Copy `.env.example` to `.env`. Put your testnet account key export at `keys/private.export` (gitignored) before `docker compose up -d`. Never commit keys.
+
+## Refusal codes
+
+`AGENT_NOT_REGISTERED`, `AGENT_NOT_VERIFIED`, `MANDATE_MISSING`, `MANDATE_BAD_SIGNATURE`, `MANDATE_NOT_FOR_AGENT`, `MANDATE_EXPIRED`, `MANDATE_MERCHANT_NOT_ALLOWED`, `MANDATE_CATEGORY_NOT_ALLOWED`, `OVER_LIMIT`, `PROOF_INVALID`, `PROOF_UNDERAGE`, `PROOF_WRONG_RESIDENCY`, `PROOF_CHALLENGE_MISMATCH`, `PROOF_REPLAYED`.
+
+## Limits we state up front
+
+- The mandate is enforced by the merchant check (application layer). Concordium Protocol-Level Locks are not live yet.
+- Testnet only. The path to production is in `docs/` once written.
