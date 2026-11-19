@@ -3,3 +3,4 @@ export { orderChallenge, type ChallengeInput } from './challenge.js';
 export { signMandate, mandateSignatureValid, mandateBytes } from './mandate.js';
 export { MemoryNonceStore, type NonceStore } from './nonceStore.js';
 export { verifyOrder, type Deps } from './policy.js';
+export * from './verifierHttp.js';
