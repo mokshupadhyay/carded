@@ -6,3 +6,4 @@ export { verifyOrder, type Deps } from './policy.js';
 export * from './verifierHttp.js';
 export * from './merchant.js';
 export * from './judge.js';
+export * from './registryHttp.js';
