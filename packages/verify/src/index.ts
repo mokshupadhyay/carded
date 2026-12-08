@@ -5,3 +5,4 @@ export { MemoryNonceStore, type NonceStore } from './nonceStore.js';
 export { verifyOrder, type Deps } from './policy.js';
 export * from './verifierHttp.js';
 export * from './merchant.js';
+export * from './judge.js';
