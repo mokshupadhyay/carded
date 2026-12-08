@@ -1,0 +1,14 @@
+{
+  "type": "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
+  "name": "Carded demo shopping agent",
+  "description": "A demo shopping agent used to exercise Carded, a merchant-side check for AI buyers of age-restricted goods. It presents its registry badge, an owner-signed spend mandate and an order-bound proof from its owner's Concordium ID. It is a testnet demo and does not buy real goods.",
+  "version": "0.1.0",
+  "provider": { "organization": "Carded (hackathon project)", "url": "https://github.com/REPLACE-AFTER-REPO-IS-PUBLIC" },
+  "defaultInputModes": ["text/plain"],
+  "defaultOutputModes": ["text/plain"],
+  "skills": [
+    { "id": "place-order", "name": "Place an order", "description": "Places an order with a Carded merchant, presenting a mandate and an order-bound proof.", "tags": ["commerce", "age-verification", "demo"] }
+  ],
+  "x402Support": false,
+  "active": true
+}

@@ -18,12 +18,14 @@ The merchant learns "verified adult, UK resident" and nothing else. A stolen, sh
 
 | Piece | State |
 |---|---|
-| `@carded/verify` policy engine: order-bound challenge, signed owner mandate, single-use nonce, 14 refusal codes | Built, 18 tests, each key check shown to fail when broken |
-| Registry adapter (Concordium Agent Registry / MCP) | Not built yet: interface only |
-| Verifier adapter (Concordium Verifier Service, `docker-compose.yml`) | Not built yet: interface only |
+| `@carded/verify` policy engine: order-bound challenge, signed owner mandate, single-use nonce, 14 refusal codes | Built and unit-tested |
+| Registry adapter (Concordium Agent Registry REST `check-badge`) | Built. Tested against simulated answers only, not yet against the live registry |
+| Verifier adapter (Concordium Verifier Service, `docker-compose.yml`) | Built. Tested against simulated answers only, not yet run against the live service |
+| Merchant order endpoint with audit log | Built and unit-tested |
+| **Judge Mode** (`carded-judge`): fires 9 attacks at a merchant endpoint and reports which refusals really hold | Built. Its tests use a simulated proof. Under-age, wrong-residency and expired-mandate attacks need other identities, so they are listed as "not run" |
 | Merchant API with x402 + sponsored transactions | Not started |
 | Buyer agent on an EVM chain, linked through the key registry | Not started |
-| Demo (one purchase, four refusals), video, CCDExplorer links | Not started |
+| Demo, video, CCDExplorer links | Not started |
 
 Nothing here has run against Concordium testnet yet. One assumption still to verify against the live Verifier Service: that the presentation's challenge/context field cryptographically commits to our order-bound challenge.
 
@@ -31,7 +33,7 @@ Nothing here has run against Concordium testnet yet. One assumption still to ver
 
 ```bash
 npm install
-npm test
+npm test   # 40 tests
 npm run typecheck
 ```
 
