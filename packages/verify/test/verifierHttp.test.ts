@@ -15,16 +15,53 @@ describe('verifierHttp', () => {
       issuers: ['did:ccd:testnet:idp:0'], minAgeYears: 18, now: new Date('2026-11-19T00:00:00Z'),
     });
     expect(r.contextString).toBe('abc');
-    expect(r.requestedClaims[0]!.statements[0]!.upper).toBe('20081119');
+    expect((r.requestedClaims[0]!.statements[0] as { upper: string }).upper).toBe('20081119');
   });
 
-  it('maps a verified result and echoed challenge', async () => {
-    const v = createVerifierHttp({ baseUrl: 'http://x', minAgeYears: 18, fetchImpl: fake({
-      result: 'verified',
-      verificationAuditRecord: { anchorTransactionHash: 'tx1' },
-      verificationRequest: { context: { string: 'abc' } },
-    }) });
-    expect(await v.verify({}, 'abc')).toEqual({ valid: true, ageOk: true, challenge: 'abc', anchorTransactionHash: 'tx1' });
+  const NOW = () => new Date('2026-11-19T10:00:00Z');
+  const ageStmt = { type: 'AttributeInRange', attributeTag: 'dob', lower: '18000101', upper: '20081119' };
+  const countryStmt = (set: string[]) => ({ type: 'AttributeInSet', attributeTag: 'countryOfResidence', set });
+  const verified = (statements: unknown[], ctx = 'abc') => ({
+    result: 'verified',
+    verificationAuditRecord: { anchorTransactionHash: 'tx1' },
+    verificationRequest: { context: { string: ctx }, requestedClaims: [{ type: 'identity', statements }] },
+  });
+  const adapter = (json: unknown, requiredCountry?: string) =>
+    createVerifierHttp({ baseUrl: 'http://x', minAgeYears: 18, requiredCountry, now: NOW, fetchImpl: fake(json) });
+
+  it('maps a verified result whose request really asked for the age bound', async () => {
+    expect(await adapter(verified([ageStmt])).verify({}, 'abc')).toEqual({ valid: true, ageOk: true, challenge: 'abc', anchorTransactionHash: 'tx1' });
+  });
+
+  it('does not call a verified proof "over 18" when the verified request had a weaker age bound', async () => {
+    const weak = { ...ageStmt, upper: '20300101' }; // anyone born before 2030 passes, including children
+    const r = await adapter(verified([weak])).verify({}, 'abc');
+    expect(r.valid).toBe(true);
+    expect(r.ageOk).toBe(false);
+  });
+
+  it('does not call a verified proof "over 18" when the echoed request has no statements at all', async () => {
+    expect((await adapter(verified([])).verify({}, 'abc')).ageOk).toBe(false);
+    expect((await adapter({ result: 'verified', verificationRequest: { context: { string: 'abc' } } }).verify({}, 'abc')).ageOk).toBe(false);
+  });
+
+  it('accepts a stricter age bound than required', async () => {
+    expect((await adapter(verified([{ ...ageStmt, upper: '19900101' }])).verify({}, 'abc')).ageOk).toBe(true);
+  });
+
+  it('reports the country only when the verified request asked for exactly that country', async () => {
+    expect((await adapter(verified([ageStmt, countryStmt(['GB'])]), 'GB').verify({}, 'abc')).residency).toBe('GB');
+    expect((await adapter(verified([ageStmt, countryStmt(['GB', 'FR'])]), 'GB').verify({}, 'abc')).residency).toBeUndefined();
+    expect((await adapter(verified([ageStmt]), 'GB').verify({}, 'abc')).residency).toBeUndefined();
+    expect((await adapter(verified([ageStmt, countryStmt(['GB'])])).verify({}, 'abc')).residency).toBeUndefined(); // no country required
+  });
+
+  it('adds the country statement to the request it creates, only when a country is required', () => {
+    const base = { connectionId: 'c', resourceId: 'r', challenge: 'abc', merchantId: 'm', issuers: ['did:ccd:testnet:idp:0'], minAgeYears: 18, now: new Date('2026-11-19T00:00:00Z') };
+    expect(buildCreateRequest(base).requestedClaims[0]!.statements).toHaveLength(1);
+    const st = buildCreateRequest({ ...base, country: 'GB' }).requestedClaims[0]!.statements;
+    expect(st).toHaveLength(2);
+    expect(st[1]).toEqual({ type: 'AttributeInSet', attributeTag: 'countryOfResidence', set: ['GB'] });
   });
 
   it('treats failed and HTTP errors as invalid', async () => {

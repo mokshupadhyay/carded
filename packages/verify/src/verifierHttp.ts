@@ -14,6 +14,8 @@ export interface VerifierHttpOptions {
   fetchImpl?: typeof fetch;
   /** Minimum age in years, converted to a dob upper bound. */
   minAgeYears: number;
+  /** If set, a verified proof must also show the owner's country of residence is exactly this (ISO code). */
+  requiredCountry?: string;
   now?: () => Date;
 }
 
@@ -27,7 +29,27 @@ export function dobUpperBound(minAgeYears: number, now: Date): string {
 interface VerifyResponse {
   result?: string;
   verificationAuditRecord?: { anchorTransactionHash?: string };
-  verificationRequest?: { context?: { string?: string } | string };
+  verificationRequest?: { context?: { string?: string } | string; requestedClaims?: unknown };
+}
+
+interface Stmt { type?: string; attributeTag?: string; upper?: string; set?: unknown }
+
+function statementsOf(req: { requestedClaims?: unknown } | undefined): Stmt[] {
+  const claims = Array.isArray(req?.requestedClaims) ? (req!.requestedClaims as { statements?: unknown }[]) : [];
+  return claims.flatMap((c) => (Array.isArray(c?.statements) ? (c.statements as Stmt[]) : []));
+}
+
+/**
+ * "Verified" only means the presentation satisfies the request it was checked against. The request comes from the
+ * client, so a weaker request would still verify. This checks the request that was verified really asked for what the
+ * merchant requires: born on or before the age bound, and (if required) a country set of exactly the required country.
+ */
+export function requestAsksFor(req: { requestedClaims?: unknown } | undefined, minAgeYears: number, now: Date, country?: string): { age: boolean; country: boolean } {
+  const st = statementsOf(req);
+  const bound = dobUpperBound(minAgeYears, now);
+  const age = st.some((x) => x?.type === 'AttributeInRange' && x.attributeTag === 'dob' && typeof x.upper === 'string' && /^\d{8}$/.test(x.upper) && x.upper <= bound);
+  const ctry = !!country && st.some((x) => x?.type === 'AttributeInSet' && x.attributeTag === 'countryOfResidence' && Array.isArray(x.set) && x.set.length === 1 && x.set[0] === country);
+  return { age, country: ctry };
 }
 
 export function createVerifierHttp(opts: VerifierHttpOptions): VerifierAdapter {
@@ -53,10 +75,12 @@ export function createVerifierHttp(opts: VerifierHttpOptions): VerifierAdapter {
       const ctx = json.verificationRequest?.context;
       const echoed = typeof ctx === 'string' ? ctx : ctx?.string;
       const valid = json.result === 'verified';
+      const asked = requestAsksFor(json.verificationRequest, opts.minAgeYears, (opts.now ?? (() => new Date()))(), opts.requiredCountry);
       return {
         valid,
-        // The age statement is part of the verified request; a verified result means it held.
-        ageOk: valid,
+        // Verified AND the verified request really contained our age statement (see requestAsksFor).
+        ageOk: valid && asked.age,
+        ...(valid && asked.country ? { residency: opts.requiredCountry } : {}),
         challenge: echoed ?? '',
         anchorTransactionHash: json.verificationAuditRecord?.anchorTransactionHash,
       };
@@ -71,6 +95,8 @@ export function buildCreateRequest(args: {
   merchantId: string;
   issuers: string[];
   minAgeYears: number;
+  /** ISO country the owner must live in; adds a zero-knowledge "country is in this set" statement. */
+  country?: string;
   now?: Date;
 }) {
   return {
@@ -90,6 +116,7 @@ export function buildCreateRequest(args: {
             lower: '18000101',
             upper: dobUpperBound(args.minAgeYears, args.now ?? new Date()),
           },
+          ...(args.country ? [{ type: 'AttributeInSet', attributeTag: 'countryOfResidence', set: [args.country] }] : []),
         ],
       },
     ],
