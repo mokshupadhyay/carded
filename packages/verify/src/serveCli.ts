@@ -1,0 +1,47 @@
+#!/usr/bin/env node
+import { readFileSync } from 'node:fs';
+import { HttpRegistry } from './registryHttp.js';
+import { MemoryNonceStore } from './nonceStore.js';
+import { startServer } from './server.js';
+import { createVerifierHttp } from './verifierHttp.js';
+import type { AuditEntry } from './merchant.js';
+
+// carded-serve: the merchant. Settings come from the environment (see .env.example).
+const env = (k: string, d?: string): string => {
+  const v = process.env[k] ?? d;
+  if (v === undefined || v === '') { console.error(`missing setting ${k} (see .env.example)`); process.exit(2); }
+  return v;
+};
+const num = (k: string, d: number): number => {
+  const n = Number(env(k, String(d)));
+  if (!Number.isInteger(n) || n < 0) { console.error(`${k} must be a whole number`); process.exit(2); }
+  return n;
+};
+
+const network = env('CONCORDIUM_NETWORK', 'testnet') as 'testnet' | 'mainnet' | 'devnet';
+const verifierUrl = env('VERIFIER_SERVICE_URL', 'http://localhost:8000');
+const merchantId = env('MERCHANT_ID');
+const minAgeYears = num('REQUIRED_AGE', 18);
+const country = process.env.REQUIRED_COUNTRY || undefined;
+const issuers = env('IDENTITY_PROVIDERS', 'did:ccd:testnet:idp:0,did:ccd:testnet:idp:1,did:ccd:testnet:idp:2,did:ccd:testnet:idp:3').split(',');
+
+// Owner account address -> ed25519 public key (hex). A plain file the operator writes: {"<account address>": "<public key hex>"}.
+// The registry gives the owner as an account address, but mandates are signed with the key, so the two must be linked.
+const owners = JSON.parse(readFileSync(env('OWNER_KEYS_FILE', 'owner-keys.json'), 'utf8')) as Record<string, string>;
+
+const audit: AuditEntry[] = [];
+const server = startServer({
+  merchant: {
+    policy: { merchantId, requiredCountry: country },
+    deps: {
+      registry: new HttpRegistry({ network, baseUrl: process.env.REGISTRY_URL, ownerKeyFor: async (a) => owners[a] }),
+      verifier: createVerifierHttp({ baseUrl: verifierUrl, minAgeYears, requiredCountry: country }),
+      nonces: new MemoryNonceStore(),
+      now: () => Math.floor(Date.now() / 1000),
+    },
+    audit,
+  },
+  request: { verifierUrl, merchantId, issuers, minAgeYears, country },
+}, num('PORT', 3000));
+console.log(`carded merchant "${merchantId}" listening on :${num('PORT', 3000)} (${network}, age ${minAgeYears}+${country ? `, country ${country}` : ''})`);
+process.on('SIGINT', () => server.close(() => process.exit(0)));
