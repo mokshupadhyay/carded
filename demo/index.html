@@ -21,8 +21,10 @@ document.getElementById('go').onclick = async () => {
   try {
     document.getElementById('log').textContent = 'start';
     if (!window.concordium) throw new Error('no Concordium wallet found in this browser');
-    const account = await window.concordium.requestAccounts?.() ?? await window.concordium.connect();
-    log('wallet connected: ' + String(account).slice(0, 8) + '…');
+    const accounts = await window.concordium.requestAccounts();
+    const selected = await window.concordium.getMostRecentlySelectedAccount?.();
+    log('wallet connected: ' + (selected ?? accounts[0]).slice(0, 8) + '…  (selected in wallet)');
+    log('accounts this site may use: ' + accounts.map((x) => x.slice(0, 8)).join(', '));
     const order = document.getElementById('order').value;
     const r = await fetch('/verification-request', { method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ agentId: document.getElementById('agent').value, connectionId: 'demo-' + order, order: { orderId: order, orderHash: 'hash-' + order } }) });
