@@ -19,8 +19,8 @@ For each order the merchant checks, in this order: (1) the agent is registered a
 | Testnet | All of the above |
 
 ## Status: what was actually run, and what was not
-Run for real: Verifier Service request creation and anchoring on testnet; registry lookups against the live registry (one bug found and fixed from a real answer); agent registration (token 2067) with a valid badge. 63 unit tests pass.
-**Not yet run:** a wallet answering the proof request end to end; Judge Mode against the live merchant; x402 payment and a buyer agent. Parts that use simulated answers are marked as such in the tests.
+Run for real on testnet: a Concordium browser wallet answered an order-bound age proof; the Verifier Service returned `verified` and echoed our challenge (anchor tx `c57ffa8105404e72ceae4165bb257d966e48e5d829a113b0a499aee678c39daf`); the merchant then **allowed** the order (anchor tx `b7376390b71e3ee313537aa8eb12a37eaa5e1900bf8da3fb3bb2e45427ab5f55`) using the live registry badge check (agent token 2067) and an owner-signed mandate. **Judge Mode refused 9 of 9 attacks for the right reason** (`docs/judge-report.md`). The merchant's signed receipts verify as one chain. Running against real answers found three bugs, all fixed with tests that fail on the old code (registry cross-network badge, verify response shape, missing-proof crash). 69 unit tests pass.
+**Not run / known gaps:** the country check (the wallet identity used is not in the country we tried, so the live demo asks for age only); the three identity attacks (under-age, wrong residency, expired mandate) need other identities or time; x402 payment and a buyer agent are not built; in the demo the owner's mandate is signed by a stand-in key on the local server (in real use the owner signs on their own device), and the proof comes from a wallet identity that is not yet tied to the agent's registered owner account. Parts that use simulated answers are marked as such in the tests.
 
 ## Limits we state up front
 The mandate is enforced by the merchant check, not on chain (Protocol-Level Locks are not live yet). Testnet only.

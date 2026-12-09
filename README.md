@@ -20,20 +20,20 @@ The merchant learns "verified adult, UK resident" and nothing else. A stolen, sh
 |---|---|
 | `@carded/verify` policy engine: order-bound challenge, signed owner mandate, single-use nonce, 14 refusal codes | Built and unit-tested |
 | Registry adapter (Concordium Agent Registry REST `check-badge`) | Built. Checked against the live testnet registry; refuses badges from another network. Our own agent (token 2067) has a valid badge on testnet |
-| Verifier adapter (Concordium Verifier Service, `docker-compose.yml`) | Built. Request creation and anchoring run for real on testnet; a wallet answering the proof has not been run |
+| Verifier adapter (Concordium Verifier Service, `docker-compose.yml`) | Built. Run for real on testnet with a browser wallet: proof verified, challenge echoed |
 | Merchant order endpoint with audit log and signed, hash-chained receipts (`/receipts`, `carded-receipts`) | Built and unit-tested |
-| **Judge Mode** (`carded-judge`): fires 9 attacks at a merchant endpoint and reports which refusals really hold | Built. Its tests use a simulated proof. Under-age, wrong-residency and expired-mandate attacks need other identities, so they are listed as "not run" |
+| **Judge Mode** (`carded-judge`): fires 9 attacks at a merchant endpoint and reports which refusals really hold | Built. Run against the live merchant: 9 of 9 refused for the right reason (`docs/judge-report.md`). Under-age, wrong-residency and expired-mandate attacks need other identities, so they are listed as "not run" |
 | Merchant API with x402 + sponsored transactions | Not started |
 | Buyer agent on an EVM chain, linked through the key registry | Not started |
 | Demo, video, CCDExplorer links | Not started |
 
-Agent registered on testnet (token 2067) with a valid Verified by Concordium badge. One real Verifier Service anchor exists. Still to verify: that a wallet's proof commits to our order-bound challenge. Write-up: `docs/SUBMISSION.md`.
+Agent registered on testnet (token 2067) with a valid Verified by Concordium badge. One real Verifier Service anchor exists. The wallet proof committed to our order-bound challenge and the merchant allowed the order. Write-up: `docs/SUBMISSION.md`.
 
 ## Develop
 
 ```bash
 npm install
-npm test   # 63 tests
+npm test   # 69 tests
 npm run typecheck
 ```
 
