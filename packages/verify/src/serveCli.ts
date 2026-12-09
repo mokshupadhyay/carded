@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { HttpRegistry } from './registryHttp.js';
 import { ReceiptLog, newReceiptSeed } from './receipts.js';
@@ -50,6 +52,7 @@ const server = startServer({
     receipts,
   },
   request: { verifierUrl, merchantId, issuers, minAgeYears, country },
+  ...(process.env.DEMO === '1' ? { demo: { page: readFileSync(new URL('../../../../demo/index.html', import.meta.url), 'utf8'), sdk: readFileSync(new URL('../min/concordium.web.min.js', pathToFileURL(createRequire(import.meta.url).resolve('@concordium/web-sdk'))), 'utf8') } } : {}),
 }, num('PORT', 3000));
 console.log(`carded merchant "${merchantId}" listening on :${num('PORT', 3000)} (${network}, age ${minAgeYears}+${country ? `, country ${country}` : ''})`);
 process.on('SIGINT', () => server.close(() => process.exit(0)));

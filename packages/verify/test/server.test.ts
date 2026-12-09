@@ -67,3 +67,20 @@ describe('GET /receipts', () => {
     expect(verifyReceipts(body.receipts, body.publicKey).ok).toBe(true);
   });
 });
+
+describe('demo relay to the Verifier Service', () => {
+  it('forwards the wallet answer and returns the verifier answer unchanged (simulated verifier)', async () => {
+    const { relayPresentation } = await import('../src/server.js');
+    let seen: any;
+    const f = (async (_u: string, init: { body: string }) => { seen = JSON.parse(init.body); return { status: 200, text: async () => '{"result":"verified"}' }; }) as unknown as typeof fetch;
+    const out = await relayPresentation({ presentation: { p: 1 }, verificationRequest: { r: 1 } }, 'http://v.test', f);
+    expect(seen).toMatchObject({ presentation: { p: 1 }, verificationRequest: { r: 1 } });
+    expect(out.body).toEqual({ verifierStatus: 200, verifierAnswer: { result: 'verified' } });
+  });
+  it('refuses an incomplete body and reports an unreachable verifier', async () => {
+    const { relayPresentation } = await import('../src/server.js');
+    expect((await relayPresentation({}, 'http://v.test')).status).toBe(400);
+    const down = (async () => { throw new Error('x'); }) as unknown as typeof fetch;
+    expect((await relayPresentation({ presentation: 1, verificationRequest: 1 }, 'http://v.test', down)).status).toBe(502);
+  });
+});
