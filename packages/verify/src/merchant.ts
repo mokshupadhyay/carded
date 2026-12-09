@@ -1,5 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import { verifyOrder, type Deps } from './policy.js';
+import type { ReceiptLog } from './receipts.js';
 import type { Decision, Order, Policy, SignedMandate } from './types.js';
 
 export interface AuditEntry {
@@ -13,6 +14,8 @@ export interface MerchantOptions {
   policy: Policy;
   deps: Deps;
   audit?: AuditEntry[];
+  /** When set, every decision (allowed or refused) also gets a signed, hash-chained receipt. */
+  receipts?: ReceiptLog;
 }
 
 interface WireOrder { orderId: string; category: string; amount: string; orderHash: string }
@@ -48,6 +51,7 @@ export async function handleOrder(raw: unknown, opts: MerchantOptions): Promise<
     opts.deps,
   );
   opts.audit?.push({ at: opts.deps.now(), orderId: order.orderId, agentId: r.agentId, decision });
+  opts.receipts?.append(opts.deps.now(), order.orderId, r.agentId, decision);
   return { status: decision.allow ? 200 : 403, body: decision };
 }
 

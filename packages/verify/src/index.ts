@@ -8,3 +8,4 @@ export * from './merchant.js';
 export * from './judge.js';
 export * from './registryHttp.js';
 export * from './server.js';
+export * from './receipts.js';
