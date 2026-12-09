@@ -85,4 +85,24 @@ describe('verifierHttp', () => {
     const b = createVerifierHttp({ baseUrl: 'http://x', minAgeYears: 18, fetchImpl: fake({}, false) });
     expect((await b.verify({}, 'abc')).valid).toBe(false);
   });
+
+  // REAL: trimmed from the Verifier Service's answer to a proof made by a Concordium browser wallet (testnet, 9 Dec 2026).
+  const REAL = {
+    result: 'verified',
+    anchorTransactionHash: 'c57ffa8105404e72ceae4165bb257d966e48e5d829a113b0a499aee678c39daf',
+    verificationAuditRecord: {
+      type: 'ConcordiumVerificationAuditRecord',
+      request: {
+        context: { given: [{ label: 'Nonce', context: 'be4c' }, { label: 'ContextString', context: 'add215435b9d7087f9d7b6ca574a3792aef09b921119c76b3ae3cf770a219181' }] },
+        subjectClaims: [{ type: 'identity', statements: [{ type: 'AttributeInRange', attributeTag: 'dob', lower: '18000101', upper: '20081209' }] }],
+      },
+    },
+  };
+  it('REAL: reads the challenge, the age statement and the anchor from the real answer shape', async () => {
+    const a = createVerifierHttp({ baseUrl: 'http://v.test', minAgeYears: 18, fetchImpl: (async () => ({ ok: true, status: 200, json: async () => REAL })) as unknown as typeof fetch, now: () => new Date('2026-12-09T05:00:00Z') });
+    expect(await a.verify({}, 'add215435b9d7087f9d7b6ca574a3792aef09b921119c76b3ae3cf770a219181')).toEqual({
+      valid: true, ageOk: true, challenge: 'add215435b9d7087f9d7b6ca574a3792aef09b921119c76b3ae3cf770a219181',
+      anchorTransactionHash: 'c57ffa8105404e72ceae4165bb257d966e48e5d829a113b0a499aee678c39daf',
+    });
+  });
 });

@@ -28,7 +28,9 @@ export function dobUpperBound(minAgeYears: number, now: Date): string {
 
 interface VerifyResponse {
   result?: string;
-  verificationAuditRecord?: { anchorTransactionHash?: string };
+  /** Real answer (testnet, 9 Dec 2026): the request that was verified is `verificationAuditRecord.request` and the anchor is top-level. */
+  anchorTransactionHash?: string;
+  verificationAuditRecord?: { anchorTransactionHash?: string; request?: VerificationRequestShape };
   verificationRequest?: VerificationRequestShape;
 }
 
@@ -88,16 +90,17 @@ export function createVerifierHttp(opts: VerifierHttpOptions): VerifierAdapter {
       });
       if (!res.ok) return { valid: false, ageOk: false, challenge: '' };
       const json = (await res.json()) as VerifyResponse;
-      const echoed = echoedChallenge(json.verificationRequest);
+      const verified = json.verificationRequest ?? json.verificationAuditRecord?.request;
+      const echoed = echoedChallenge(verified);
       const valid = json.result === 'verified';
-      const asked = requestAsksFor(json.verificationRequest, opts.minAgeYears, (opts.now ?? (() => new Date()))(), opts.requiredCountry);
+      const asked = requestAsksFor(verified, opts.minAgeYears, (opts.now ?? (() => new Date()))(), opts.requiredCountry);
       return {
         valid,
         // Verified AND the verified request really contained our age statement (see requestAsksFor).
         ageOk: valid && asked.age,
         ...(valid && asked.country ? { residency: opts.requiredCountry } : {}),
         challenge: echoed ?? '',
-        anchorTransactionHash: json.verificationAuditRecord?.anchorTransactionHash,
+        anchorTransactionHash: json.anchorTransactionHash ?? json.verificationAuditRecord?.anchorTransactionHash,
       };
     },
   };
