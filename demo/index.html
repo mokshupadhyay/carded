@@ -3,7 +3,8 @@
 <h1>Carded: prove "adult, right country" from the wallet</h1>
 <p>This page asks your Concordium wallet (browser extension) to answer the merchant's order-bound request. The merchant only learns the two yes/no answers.</p>
 <label>Agent ID <input id="agent" size="30" value="JyP9UFEKoGijB9QfoXwhf"></label><br>
-<label>Order <input id="order" value="order-1"></label>
+<label>Order <input id="order" value="order-1"></label><br>
+<label><input type="checkbox" id="capture"> capture this proof for Judge Mode instead of submitting it</label>
 <p><button id="go">1. Ask merchant for a request, 2. prove in wallet</button></p>
 <p><button id="replay" disabled>3. Send the same proof again (should be refused)</button></p>
 <pre id="log">ready</pre>
@@ -12,9 +13,10 @@
 const log = (m) => { document.getElementById('log').textContent += '\n' + m; };
 let last;
 const send = async () => {
-  const done = await fetch('/demo/order', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(last) });
+  const done = await fetch('/demo/order', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...last, capture: document.getElementById('capture').checked && !last.sent }) });
+  last.sent = true;
   const j = await done.json();
-  log('MERCHANT DECISION: ' + (j.allow ? 'ALLOWED (verified adult, mandate ok)' : 'REFUSED: ' + j.code) + '\n' + JSON.stringify(j, null, 1).slice(0, 600));
+  log(j.captured ? 'CAPTURED for Judge Mode: ' + j.captured : 'MERCHANT DECISION: ' + (j.allow ? 'ALLOWED (verified adult, mandate ok)' : 'REFUSED: ' + j.code) + '\n' + JSON.stringify(j, null, 1).slice(0, 600));
 };
 document.getElementById('replay').onclick = async () => { log('--- replaying the same proof ---'); await send(); };
 document.getElementById('go').onclick = async () => {

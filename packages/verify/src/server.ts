@@ -1,4 +1,5 @@
 import { signMandate } from './mandate.js';
+import { writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { orderChallenge } from './challenge.js';
@@ -83,6 +84,11 @@ export async function relayPresentation(body: any, verifierUrl: string, fetchImp
 
 async function demoOrder(body: unknown, opts: ServerOptions): Promise<{ status: number; body: unknown }> {
   const raw = buildDemoOrder(body, opts.demo!, opts.merchant.policy.merchantId, Math.floor(Date.now() / 1000));
+  // Capture mode: keep the unused request body for Judge Mode instead of submitting it (submitting would spend its nonce).
+  if (raw && (body as { capture?: boolean }).capture) {
+    writeFileSync('demo-baseline.json', JSON.stringify(raw, null, 1), { mode: 0o600 });
+    return { status: 200, body: { captured: 'demo-baseline.json', note: 'not submitted; run carded-judge with it' } };
+  }
   return raw ? handleOrder(raw, opts.merchant) : { status: 400, body: { error: 'nonce, agentId, orderId, presentation and verificationRequest are required' } };
 }
 
