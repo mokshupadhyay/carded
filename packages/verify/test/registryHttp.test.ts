@@ -60,7 +60,7 @@ describe('registry adapter', () => {
   it('REAL: a registered agent whose card hash is not pinned is registered but not verified', async () => {
     expect(await make(reply(200, REAL_OURS)).lookup('JyP9UFEKoGijB9QfoXwhf')).toEqual({ registered: true, badgeVerified: false });
   });
-  it('REAL: the same agent becomes verified, with the owner key, once the badge is valid', async () => {
+  it('REAL (live answer for token 2067 after pinning: badge_valid true, issues empty): the same agent is verified, with the owner key', async () => {
     const ok = { ...REAL_OURS, badge_valid: true, issues: [] };
     expect(await make(reply(200, ok)).lookup('JyP9UFEKoGijB9QfoXwhf')).toEqual({ registered: true, badgeVerified: true, ownerPublicKey: KEY });
   });

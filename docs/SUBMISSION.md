@@ -13,14 +13,14 @@ For each order the merchant checks, in this order: (1) the agent is registered a
 ## Concordium components used
 | Component | How |
 |---|---|
-| Agent Registry (CIS-8004) + Verified badge | Agent registered on testnet as token 2067; the merchant looks up the badge via the registry REST API and refuses badges from another network |
+| Agent Registry (CIS-8004) + Verified badge | Agent registered on testnet as token 2067 (agent ID `JyP9UFEKoGijB9QfoXwhf`); card hash pinned on chain in tx `93431408bf553402faeaef937a6bca85d3ffaa766cfed29a2dcad8716efd7459`; the registry's `check-badge` returns `badge_valid: true` with no issues (checked 9 Dec 2026). The merchant looks up the badge via the registry REST API and refuses badges from another network |
 | Verify and Access (Verifier Service) | Order-bound verification request created and anchored on testnet; tx `6969be72557376ae0a300f63cb6236676523b5047d697a74a70fd74e6d7f9569` |
 | Concordium ID zero-knowledge statements | Age (AttributeInRange on date of birth) and country (AttributeInSet) |
 | Testnet | All of the above |
 
 ## Status: what was actually run, and what was not
-Run for real: Verifier Service request creation and anchoring on testnet; registry lookups against the live registry (one bug found and fixed from a real answer); agent registration (token 2067). 63 unit tests pass.
-**Not yet run:** a wallet answering the proof request end to end; Judge Mode against the live merchant; the agent's badge (its card hash is not yet pinned on chain, so `check-badge` still says invalid); x402 payment and a buyer agent. Parts that use simulated answers are marked as such in the tests.
+Run for real: Verifier Service request creation and anchoring on testnet; registry lookups against the live registry (one bug found and fixed from a real answer); agent registration (token 2067) with a valid badge. 63 unit tests pass.
+**Not yet run:** a wallet answering the proof request end to end; Judge Mode against the live merchant; x402 payment and a buyer agent. Parts that use simulated answers are marked as such in the tests.
 
 ## Limits we state up front
 The mandate is enforced by the merchant check, not on chain (Protocol-Level Locks are not live yet). Testnet only.
