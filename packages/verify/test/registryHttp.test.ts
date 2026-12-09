@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HttpRegistry, type FetchJson } from '../src/registryHttp.js';
 
-// The registry answers below are SIMULATED from the documented field names (badge_valid, on_chain). They are not
-// recordings of the live service. Check one real testnet badge before relying on the field names.
+// Most answers below are SIMULATED. The two marked REAL are trimmed copies of live answers from the testnet registry (9 Dec 2026).
 const TOKEN = 'Mf22tDVkPKjbJDCFK4W73';
 const reply = (status: number, body: unknown): FetchJson => async () => ({ status, text: async () => (typeof body === 'string' ? body : JSON.stringify(body)) });
 const KEY = 'ab'.repeat(32);
@@ -49,5 +48,26 @@ describe('registry adapter', () => {
   it('throws on a server error and on a non-JSON answer, so a broken registry is never read as "not registered"', async () => {
     await expect(make(reply(500, 'boom')).lookup(TOKEN)).rejects.toThrow('registry answered 500');
     await expect(make(reply(200, '<html>')).lookup(TOKEN)).rejects.toThrow('not JSON');
+  });
+
+  // REAL: what the live registry said about our own agent while its card hash was not yet pinned on chain.
+  const REAL_OURS = {
+    token_id: 2067, token_address: 'JyP9UFEKoGijB9QfoXwhf', network: 'testnet', badge_valid: false,
+    on_chain: { owner_account: '46qTirtX86h6FVjHpqvPsGLzWCzD7XH3u1WR1remkfVmUqHB3Z', status: 'Active', metadata_hash_hex: '59e6c1c9' },
+    checks: { on_chain_agent_found: true, status_active: true, hash_matches_on_chain: false, badge_present: true, owner_matches: true },
+    issues: [{ severity: 'error', field: 'metadata_hash', message: 'card SHA-256 does not match the on-chain metadata_hash' }],
+  };
+  it('REAL: a registered agent whose card hash is not pinned is registered but not verified', async () => {
+    expect(await make(reply(200, REAL_OURS)).lookup('JyP9UFEKoGijB9QfoXwhf')).toEqual({ registered: true, badgeVerified: false });
+  });
+  it('REAL: the same agent becomes verified, with the owner key, once the badge is valid', async () => {
+    const ok = { ...REAL_OURS, badge_valid: true, issues: [] };
+    expect(await make(reply(200, ok)).lookup('JyP9UFEKoGijB9QfoXwhf')).toEqual({ registered: true, badgeVerified: true, ownerPublicKey: KEY });
+  });
+
+  // REAL: a mainnet badge answered a query that asked for testnet (`network: mainnet`, `queried_network: testnet`).
+  it('REAL: refuses a badge from another network even though the answer says it is valid', async () => {
+    const mainnetBadge = { ...REAL_OURS, token_address: 'Mf22tDVkPKjbJDCFK4W73', network: 'mainnet', queried_network: 'testnet', badge_valid: true, issues: [] };
+    expect(await make(reply(200, mainnetBadge)).lookup('Mf22tDVkPKjbJDCFK4W73')).toEqual({ registered: false, badgeVerified: false });
   });
 });

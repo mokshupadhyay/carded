@@ -4,7 +4,8 @@ import type { RegistryAdapter, RegistryRecord } from './types.js';
  * Registry adapter over the hosted Concordium Agent Registry REST API (GET /v1/check-badge/{id}?network=...).
  * The agentId used everywhere in Carded is the badge's CIS-2 token address (base58).
  *
- * What the API documents: a single-badge answer has `badge_valid`, `checks`, `issues` and `on_chain`. Nothing else is read here.
+ * What the API returns (confirmed on testnet, 9 Dec 2026): `badge_valid`, `checks`, `issues`, `on_chain{owner_account,status,metadata_hash_hex,...}` and `network`.
+ * Nothing else is read here.
  * The owner of a registered agent on chain is an ACCOUNT ADDRESS, but our mandates are signed with an ed25519 PUBLIC KEY.
  * Those are different things, so the caller must say how to get the key for an account (`ownerKeyFor`). It is a required
  * option on purpose: without it the policy would skip the "mandate signed by the registered owner" check.
@@ -53,6 +54,9 @@ export class HttpRegistry implements RegistryAdapter {
     let body: Record<string, unknown>;
     try { body = JSON.parse(await res.text()); } catch { throw new Error('registry answer was not JSON'); }
 
+    // The service resolves the network from the badge itself, not from the one we asked about. A badge from another
+    // network (seen live: a mainnet badge answered a testnet query) must never count here.
+    if (typeof body.network === 'string' && body.network !== this.opts.network) return unknown;
     const registered = body.on_chain != null;
     const badgeVerified = registered && body.badge_valid === true;
     if (!badgeVerified) return { registered, badgeVerified: false };
