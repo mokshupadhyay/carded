@@ -21,10 +21,15 @@ describe('verifierHttp', () => {
   const NOW = () => new Date('2026-11-19T10:00:00Z');
   const ageStmt = { type: 'AttributeInRange', attributeTag: 'dob', lower: '18000101', upper: '20081119' };
   const countryStmt = (set: string[]) => ({ type: 'AttributeInSet', attributeTag: 'countryOfResidence', set });
+  // Shape copied from a real Verifier Service answer on testnet (9 Dec 2026).
   const verified = (statements: unknown[], ctx = 'abc') => ({
     result: 'verified',
     verificationAuditRecord: { anchorTransactionHash: 'tx1' },
-    verificationRequest: { context: { string: ctx }, requestedClaims: [{ type: 'identity', statements }] },
+    verificationRequest: {
+      type: 'ConcordiumVerificationRequestV1',
+      context: { type: 'ConcordiumUnfilledContextInformationV1', given: [{ label: 'Nonce', context: 'n' }, { label: 'ContextString', context: ctx }], requested: ['BlockHash'] },
+      subjectClaims: [{ type: 'identity', statements, issuers: ['did:ccd:testnet:idp:0'], source: ['identityCredential'] }],
+    },
   });
   const adapter = (json: unknown, requiredCountry?: string) =>
     createVerifierHttp({ baseUrl: 'http://x', minAgeYears: 18, requiredCountry, now: NOW, fetchImpl: fake(json) });
@@ -38,6 +43,16 @@ describe('verifierHttp', () => {
     const r = await adapter(verified([weak])).verify({}, 'abc');
     expect(r.valid).toBe(true);
     expect(r.ageOk).toBe(false);
+  });
+
+  it('still reads the older guessed shape (context.string, requestedClaims)', async () => {
+    const legacy = { result: 'verified', verificationRequest: { context: { string: 'abc' }, requestedClaims: [{ statements: [ageStmt] }] } };
+    expect(await adapter(legacy).verify({}, 'abc')).toMatchObject({ valid: true, ageOk: true, challenge: 'abc' });
+  });
+
+  it('reads the challenge from the ContextString entry, not from the Verifier Service\'s own Nonce entry', async () => {
+    const r = await adapter(verified([ageStmt], 'our-challenge')).verify({}, 'our-challenge');
+    expect(r.challenge).toBe('our-challenge');
   });
 
   it('does not call a verified proof "over 18" when the echoed request has no statements at all', async () => {

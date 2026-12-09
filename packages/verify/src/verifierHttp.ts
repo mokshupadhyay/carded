@@ -29,13 +29,29 @@ export function dobUpperBound(minAgeYears: number, now: Date): string {
 interface VerifyResponse {
   result?: string;
   verificationAuditRecord?: { anchorTransactionHash?: string };
-  verificationRequest?: { context?: { string?: string } | string; requestedClaims?: unknown };
+  verificationRequest?: VerificationRequestShape;
+}
+
+/** The shape the real Verifier Service returns (seen on testnet, 9 Dec 2026): the challenge is the `ContextString` entry
+ *  of `context.given`, and the statements are under `subjectClaims`. Older guesses (`context.string`, `requestedClaims`) are still read. */
+interface VerificationRequestShape {
+  context?: { string?: string; given?: { label?: string; context?: string }[] } | string;
+  subjectClaims?: unknown;
+  requestedClaims?: unknown;
+}
+
+export function echoedChallenge(req: VerificationRequestShape | undefined): string | undefined {
+  const ctx = req?.context;
+  if (typeof ctx === 'string') return ctx;
+  const fromGiven = Array.isArray(ctx?.given) ? ctx!.given!.find((g) => g?.label === 'ContextString')?.context : undefined;
+  return fromGiven ?? ctx?.string;
 }
 
 interface Stmt { type?: string; attributeTag?: string; upper?: string; set?: unknown }
 
-function statementsOf(req: { requestedClaims?: unknown } | undefined): Stmt[] {
-  const claims = Array.isArray(req?.requestedClaims) ? (req!.requestedClaims as { statements?: unknown }[]) : [];
+function statementsOf(req: { subjectClaims?: unknown; requestedClaims?: unknown } | undefined): Stmt[] {
+  const raw = req?.subjectClaims ?? req?.requestedClaims;
+  const claims = Array.isArray(raw) ? (raw as { statements?: unknown }[]) : [];
   return claims.flatMap((c) => (Array.isArray(c?.statements) ? (c.statements as Stmt[]) : []));
 }
 
@@ -44,7 +60,7 @@ function statementsOf(req: { requestedClaims?: unknown } | undefined): Stmt[] {
  * client, so a weaker request would still verify. This checks the request that was verified really asked for what the
  * merchant requires: born on or before the age bound, and (if required) a country set of exactly the required country.
  */
-export function requestAsksFor(req: { requestedClaims?: unknown } | undefined, minAgeYears: number, now: Date, country?: string): { age: boolean; country: boolean } {
+export function requestAsksFor(req: { subjectClaims?: unknown; requestedClaims?: unknown } | undefined, minAgeYears: number, now: Date, country?: string): { age: boolean; country: boolean } {
   const st = statementsOf(req);
   const bound = dobUpperBound(minAgeYears, now);
   const age = st.some((x) => x?.type === 'AttributeInRange' && x.attributeTag === 'dob' && typeof x.upper === 'string' && /^\d{8}$/.test(x.upper) && x.upper <= bound);
@@ -72,8 +88,7 @@ export function createVerifierHttp(opts: VerifierHttpOptions): VerifierAdapter {
       });
       if (!res.ok) return { valid: false, ageOk: false, challenge: '' };
       const json = (await res.json()) as VerifyResponse;
-      const ctx = json.verificationRequest?.context;
-      const echoed = typeof ctx === 'string' ? ctx : ctx?.string;
+      const echoed = echoedChallenge(json.verificationRequest);
       const valid = json.result === 'verified';
       const asked = requestAsksFor(json.verificationRequest, opts.minAgeYears, (opts.now ?? (() => new Date()))(), opts.requiredCountry);
       return {
