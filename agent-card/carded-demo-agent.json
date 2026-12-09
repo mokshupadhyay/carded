@@ -1,0 +1,63 @@
+{
+  "name": "Carded demo shopping agent",
+  "description": "A demo shopping agent used to exercise Carded, a merchant-side check for AI buyers of age-restricted goods. It presents its registry badge, an owner-signed spend mandate and an order-bound proof from its owner's Concordium ID. It is a testnet demo and does not buy real goods.",
+  "url": "https://raw.githubusercontent.com/mokshupadhyay/carded/main/agent-card/carded-demo-agent.json",
+  "version": "0.1.0",
+  "defaultInputModes": [
+    "text/markdown",
+    "application/json"
+  ],
+  "defaultOutputModes": [
+    "text/markdown",
+    "application/json"
+  ],
+  "authentication": {
+    "schemes": []
+  },
+  "skills": [
+    {
+      "id": "place-order",
+      "name": "Place an order",
+      "description": "Places an order with a Carded merchant, presenting a mandate and an order-bound proof.",
+      "tags": [
+        "commerce",
+        "age-verification",
+        "demo"
+      ]
+    }
+  ],
+  "capabilities": {
+    "streaming": false,
+    "pushNotifications": false,
+    "extensions": [
+      {
+        "uri": "https://docs.concordium.com/a2a-extensions/concordium-badge/v1",
+        "description": "Verified by Concordium badge — on-chain agent identity in a CIS-8004 registry",
+        "required": false,
+        "params": {
+          "tokenAddress": null,
+          "owner": {
+            "account": "ccd:4221332d34e1694168c2a0c0b3fd0f27:46qTirtX86h6FVjHpqvPsGLzWCzD7XH3u1WR1remkfVmUqHB3Z"
+          },
+          "agentWallet": "ccd:4221332d34e1694168c2a0c0b3fd0f27:46qTirtX86h6FVjHpqvPsGLzWCzD7XH3u1WR1remkfVmUqHB3Z",
+          "contracts": {
+            "cis8004": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12802.0",
+            "cis8": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12801.0"
+          },
+          "verify": "Resolve tokenAddress via CIS-8004 agent_of; confirm owner + status=Active + card SHA-256 == metadata_hash.",
+          "verification": {
+            "service": "Concordium Agent Registry",
+            "verifyUrl": "https://agent-registry-mcp.concordium.com/v1/badge-check/46qTirtX86h6FVjHpqvPsGLzWCzD7XH3u1WR1remkfVmUqHB3Z",
+            "mcp": "https://agent-registry-mcp.concordium.com/mcp",
+            "docs": "https://docs.concordium.com/en/mainnet/technical-reference/agent-registry/concordium-badge.html"
+          }
+        }
+      }
+    ]
+  },
+  "provider": {
+    "organization": "Carded (hackathon project)",
+    "url": "https://github.com/mokshupadhyay/carded"
+  },
+  "documentationUrl": "https://github.com/mokshupadhyay/carded#readme"
+}
