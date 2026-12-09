@@ -49,7 +49,7 @@ export async function handleVerificationRequest(raw: unknown, o: RequestOptions)
 
 /** Local demo only (DEMO=1): serves the wallet page and relays the wallet's answer to the Verifier Service. Not for production. */
 export interface DemoOptions {
-  page: string; sdk: string;
+  page: string; sdk: string; report?: string;
   /** Local-demo stand-in for the buyer's owner: signs the mandate. In production the owner signs on their own device. */
   ownerSeedHex: string; ownerPublicKey: string;
 }
@@ -68,20 +68,6 @@ export function buildDemoOrder(body: any, demo: DemoOptions, merchantId: string,
 }
 export interface ServerOptions { merchant: MerchantOptions; request: RequestOptions; demo?: DemoOptions }
 
-/** Sends the wallet's presentation to the Verifier Service and returns its raw answer, so the demo shows what really happened. */
-export async function relayPresentation(body: any, verifierUrl: string, fetchImpl: typeof fetch = fetch): Promise<{ status: number; body: unknown }> {
-  if (!body?.presentation || !body?.verificationRequest) return { status: 400, body: { error: 'presentation and verificationRequest are required' } };
-  try {
-    const res = await fetchImpl(`${verifierUrl}/verifiable-presentations/verify`, {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ auditRecordId: `demo-${Date.now()}`, presentation: body.presentation, verificationRequest: body.verificationRequest }),
-    });
-    const text = await res.text();
-    let parsed: unknown = text; try { parsed = JSON.parse(text); } catch { /* keep text */ }
-    return { status: 200, body: { verifierStatus: res.status, verifierAnswer: parsed } };
-  } catch { return { status: 502, body: { error: 'the Verifier Service could not be reached' } }; }
-}
-
 async function demoOrder(body: unknown, opts: ServerOptions): Promise<{ status: number; body: unknown }> {
   const raw = buildDemoOrder(body, opts.demo!, opts.merchant.policy.merchantId, Math.floor(Date.now() / 1000));
   // Capture mode: keep the unused request body for Judge Mode instead of submitting it (submitting would spend its nonce).
@@ -99,16 +85,16 @@ export function startServer(opts: ServerOptions, port: number): Server {
     if (req.method === 'GET' && req.url === '/audit') return send(200, opts.merchant.audit ?? []);
     // Public on purpose: anyone can verify the chain with the merchant's public key. Receipts hold no personal data.
     if (req.method === 'GET' && req.url === '/receipts' && opts.merchant.receipts) return send(200, { publicKey: opts.merchant.receipts.publicKey, head: opts.merchant.receipts.head, receipts: opts.merchant.receipts.receipts });
-    if (opts.demo && req.method === 'GET' && (req.url === '/' || req.url === '/demo')) { res.writeHead(200, { 'content-type': 'text/html' }); return void res.end(opts.demo.page); }
-    if (opts.demo && req.method === 'GET' && req.url === '/sdk.js') { res.writeHead(200, { 'content-type': 'text/javascript' }); return void res.end(opts.demo.sdk); }
-    const route = req.method === 'POST' && (req.url === '/demo/complete' || req.url === '/demo/order') && opts.demo ? (req.url as '/demo/complete' | '/demo/order') : req.method === 'POST' && (req.url === '/orders' || req.url === '/verification-request') ? req.url : undefined;
+    const get = (path: string, type: string, text?: string) => opts.demo && text !== undefined && req.method === 'GET' && req.url === path ? (res.writeHead(200, { 'content-type': type }), res.end(text), true) : false;
+    if (get('/', 'text/html', opts.demo?.page) || get('/checkout', 'text/html', opts.demo?.page) || get('/assets/concordium.js', 'text/javascript', opts.demo?.sdk) || get('/checkout/security-report', 'text/plain; charset=utf-8', opts.demo?.report ?? 'No report yet.')) return;
+    const route = req.method === 'POST' && req.url === '/checkout/order' && opts.demo ? '/checkout/order' : req.method === 'POST' && (req.url === '/orders' || req.url === '/verification-request') ? req.url : undefined;
     if (!route) return send(404, { error: 'not found' });
     let data = '';
     req.on('data', (c) => { data += c; if (data.length > 1_000_000) req.destroy(); });
     req.on('end', async () => {
       try {
         const body = JSON.parse(data);
-        const out = route === '/orders' ? await handleOrder(body, opts.merchant) : route === '/demo/complete' ? await relayPresentation(body, opts.request.verifierUrl) : route === '/demo/order' ? await demoOrder(body, opts) : await handleVerificationRequest(body, opts.request);
+        const out = route === '/orders' ? await handleOrder(body, opts.merchant) : route === '/checkout/order' ? await demoOrder(body, opts) : await handleVerificationRequest(body, opts.request);
         send(out.status, out.body);
       } catch { send(400, { error: 'invalid request' }); }
     });

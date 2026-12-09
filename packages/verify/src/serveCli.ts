@@ -63,7 +63,7 @@ const server = startServer({
     receipts,
   },
   request: { verifierUrl, merchantId, issuers, minAgeYears, country },
-  ...(process.env.DEMO === '1' ? { demo: { page: readFileSync(new URL('../../../../demo/index.html', import.meta.url), 'utf8'), ownerSeedHex: demoOwner!.seed, ownerPublicKey: demoOwner!.pub, sdk: readFileSync(new URL('../min/concordium.web.min.js', pathToFileURL(createRequire(import.meta.url).resolve('@concordium/web-sdk'))), 'utf8') } } : {}),
+  ...(process.env.DEMO === '1' ? { demo: { page: readFileSync(new URL('../../../../demo/index.html', import.meta.url), 'utf8'), report: existsSync(new URL('../../../../docs/judge-report.md', import.meta.url)) ? readFileSync(new URL('../../../../docs/judge-report.md', import.meta.url), 'utf8') : undefined, ownerSeedHex: demoOwner!.seed, ownerPublicKey: demoOwner!.pub, sdk: readFileSync(new URL('../min/concordium.web.min.js', pathToFileURL(createRequire(import.meta.url).resolve('@concordium/web-sdk'))), 'utf8') } } : {}),
 }, num('PORT', 3000));
 console.log(`carded merchant "${merchantId}" listening on :${num('PORT', 3000)} (${network}, age ${minAgeYears}+${country ? `, country ${country}` : ''})`);
 process.on('SIGINT', () => server.close(() => process.exit(0)));
