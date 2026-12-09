@@ -5,10 +5,18 @@
 <label>Agent ID <input id="agent" size="30" value="JyP9UFEKoGijB9QfoXwhf"></label><br>
 <label>Order <input id="order" value="order-1"></label>
 <p><button id="go">1. Ask merchant for a request, 2. prove in wallet</button></p>
+<p><button id="replay" disabled>3. Send the same proof again (should be refused)</button></p>
 <pre id="log">ready</pre>
 <script src="/sdk.js"></script>
 <script>
 const log = (m) => { document.getElementById('log').textContent += '\n' + m; };
+let last;
+const send = async () => {
+  const done = await fetch('/demo/order', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(last) });
+  const j = await done.json();
+  log('MERCHANT DECISION: ' + (j.allow ? 'ALLOWED (verified adult, mandate ok)' : 'REFUSED: ' + j.code) + '\n' + JSON.stringify(j, null, 1).slice(0, 600));
+};
+document.getElementById('replay').onclick = async () => { log('--- replaying the same proof ---'); await send(); };
 document.getElementById('go').onclick = async () => {
   try {
     document.getElementById('log').textContent = 'start';
@@ -25,10 +33,10 @@ document.getElementById('go').onclick = async () => {
     log('waiting for you to approve in the wallet…');
     const presentation = await window.concordium.requestVerifiablePresentationV1(request);
     const json = presentation.toJSON ? presentation.toJSON() : presentation;
-    log('wallet answered. sending to merchant…');
-    const done = await fetch('/demo/complete', { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ nonce: out.nonce, verificationRequest: out.verificationRequest, presentation: json }) });
-    log('merchant says: ' + JSON.stringify(await done.json(), null, 1));
-  } catch (e) { log('ERROR: ' + (e?.message ?? e)); }
+    log('wallet answered. sending the order to the merchant…');
+    last = { nonce: out.nonce, agentId: document.getElementById('agent').value, orderId: order, verificationRequest: out.verificationRequest, presentation: json };
+    await send();
+    document.getElementById('replay').disabled = false;
+  } catch (e) { let d; try { d = JSON.stringify(e, Object.getOwnPropertyNames(Object(e))); } catch { d = String(e); } log('ERROR: ' + (e?.message ?? '') + '\nDETAIL: ' + d); }
 };
 </script>

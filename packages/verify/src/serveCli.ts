@@ -38,6 +38,17 @@ if (!existsSync(keyFile)) writeFileSync(keyFile, newReceiptSeed(), { mode: 0o600
 const receipts = new ReceiptLog(readFileSync(keyFile, 'utf8').trim(), env('RECEIPT_LOG_FILE', 'receipts.jsonl'));
 console.log(`receipts: public key ${receipts.publicKey} (publish this so others can verify)`);
 
+// Demo only: a stand-in owner key signs the mandate; it is linked to the registered owner account so the registry check passes.
+let demoOwner: { seed: string; pub: string } | undefined;
+if (process.env.DEMO === '1') {
+  const account = env('DEMO_OWNER_ACCOUNT');
+  const f = 'demo-owner-key.txt';
+  if (!existsSync(f)) writeFileSync(f, newReceiptSeed(), { mode: 0o600 });
+  const seed = readFileSync(f, 'utf8').trim();
+  demoOwner = { seed, pub: new ReceiptLog(seed).publicKey };
+  owners[account] = demoOwner.pub;
+}
+
 const audit: AuditEntry[] = [];
 const server = startServer({
   merchant: {
@@ -52,7 +63,7 @@ const server = startServer({
     receipts,
   },
   request: { verifierUrl, merchantId, issuers, minAgeYears, country },
-  ...(process.env.DEMO === '1' ? { demo: { page: readFileSync(new URL('../../../../demo/index.html', import.meta.url), 'utf8'), sdk: readFileSync(new URL('../min/concordium.web.min.js', pathToFileURL(createRequire(import.meta.url).resolve('@concordium/web-sdk'))), 'utf8') } } : {}),
+  ...(process.env.DEMO === '1' ? { demo: { page: readFileSync(new URL('../../../../demo/index.html', import.meta.url), 'utf8'), ownerSeedHex: demoOwner!.seed, ownerPublicKey: demoOwner!.pub, sdk: readFileSync(new URL('../min/concordium.web.min.js', pathToFileURL(createRequire(import.meta.url).resolve('@concordium/web-sdk'))), 'utf8') } } : {}),
 }, num('PORT', 3000));
 console.log(`carded merchant "${merchantId}" listening on :${num('PORT', 3000)} (${network}, age ${minAgeYears}+${country ? `, country ${country}` : ''})`);
 process.on('SIGINT', () => server.close(() => process.exit(0)));

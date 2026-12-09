@@ -84,3 +84,21 @@ describe('demo relay to the Verifier Service', () => {
     expect((await relayPresentation({ presentation: 1, verificationRequest: 1 }, 'http://v.test', down)).status).toBe(502);
   });
 });
+
+describe('demo order builder', () => {
+  it('signs a mandate bound to this agent and merchant that verifies against the demo owner key', async () => {
+    const { buildDemoOrder } = await import('../src/server.js');
+    const { ReceiptLog, newReceiptSeed } = await import('../src/receipts.js');
+    const { mandateSignatureValid } = await import('../src/mandate.js');
+    const seed = newReceiptSeed(); const pub = new ReceiptLog(seed).publicKey;
+    const raw = buildDemoOrder({ nonce: 'n-1', agentId: 'agent-1', orderId: 'o-1', presentation: {}, verificationRequest: {} }, { page: '', sdk: '', ownerSeedHex: seed, ownerPublicKey: pub }, 'shop', 1_000_000) as any;
+    expect(raw.order).toMatchObject({ orderId: 'o-1', orderHash: 'hash-o-1' });
+    const m = raw.signedMandate;
+    expect(m.mandate).toMatchObject({ agentId: 'agent-1', merchants: ['shop'], ownerPublicKey: pub, maxPerOrder: '10000' });
+    expect(mandateSignatureValid({ mandate: { ...m.mandate, maxPerOrder: BigInt(m.mandate.maxPerOrder) }, signatureHex: m.signatureHex })).toBe(true);
+  });
+  it('refuses an incomplete body', async () => {
+    const { buildDemoOrder } = await import('../src/server.js');
+    expect(buildDemoOrder({}, { page: '', sdk: '', ownerSeedHex: '', ownerPublicKey: '' }, 'shop', 1)).toBeUndefined();
+  });
+});
