@@ -65,6 +65,7 @@ describe('GET /receipts', () => {
     server.close();
     expect(body.receipts).toHaveLength(1);
     expect(verifyReceipts(body.receipts, body.publicKey).ok).toBe(true);
+    expect((body as unknown as { chain: { ok: boolean; count: number } }).chain).toMatchObject({ ok: true, count: 1 });
   });
 });
 

@@ -3,6 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { orderChallenge } from './challenge.js';
+import { verifyReceipts } from './receipts.js';
 import { handleOrder, type MerchantOptions } from './merchant.js';
 import { buildCreateRequest } from './verifierHttp.js';
 
@@ -84,9 +85,14 @@ export function startServer(opts: ServerOptions, port: number): Server {
     if (req.method === 'GET' && req.url === '/health') return send(200, { ok: true });
     if (req.method === 'GET' && req.url === '/audit') return send(200, opts.merchant.audit ?? []);
     // Public on purpose: anyone can verify the chain with the merchant's public key. Receipts hold no personal data.
-    if (req.method === 'GET' && req.url === '/receipts' && opts.merchant.receipts) return send(200, { publicKey: opts.merchant.receipts.publicKey, head: opts.merchant.receipts.head, receipts: opts.merchant.receipts.receipts });
+    if (req.method === 'GET' && req.url === '/receipts' && opts.merchant.receipts) return send(200, { publicKey: opts.merchant.receipts.publicKey, head: opts.merchant.receipts.head, chain: verifyReceipts(opts.merchant.receipts.receipts, opts.merchant.receipts.publicKey), receipts: opts.merchant.receipts.receipts });
     const get = (path: string, type: string, text?: string) => opts.demo && text !== undefined && req.method === 'GET' && req.url === path ? (res.writeHead(200, { 'content-type': type }), res.end(text), true) : false;
     if (get('/', 'text/html', opts.demo?.page) || get('/checkout', 'text/html', opts.demo?.page) || get('/assets/concordium.js', 'text/javascript', opts.demo?.sdk) || get('/checkout/security-report', 'text/plain; charset=utf-8', opts.demo?.report ?? 'No report yet.')) return;
+    if (opts.demo && req.method === 'GET' && req.url?.startsWith('/checkout/agent?id=')) {
+      const id = decodeURIComponent(req.url.slice('/checkout/agent?id='.length));
+      opts.merchant.deps.registry.lookup(id).then((r) => send(200, { registered: r.registered, badgeVerified: r.badgeVerified }), () => send(502, { error: 'registry unreachable' }));
+      return;
+    }
     const route = req.method === 'POST' && req.url === '/checkout/order' && opts.demo ? '/checkout/order' : req.method === 'POST' && (req.url === '/orders' || req.url === '/verification-request') ? req.url : undefined;
     if (!route) return send(404, { error: 'not found' });
     let data = '';
