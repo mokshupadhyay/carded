@@ -74,6 +74,8 @@ export function createVerifierHttp(opts: VerifierHttpOptions): VerifierAdapter {
   const f = opts.fetchImpl ?? fetch;
   return {
     async verify(presentation, expectedChallenge): Promise<ProofResult> {
+      // A missing or malformed proof is a refusal, not a crash (seen live: null made the adapter throw and the merchant answer a vague 400).
+      if (presentation === null || typeof presentation !== 'object') return { valid: false, ageOk: false, challenge: '' };
       const body = presentation as {
         auditRecordId?: string;
         presentation?: unknown;

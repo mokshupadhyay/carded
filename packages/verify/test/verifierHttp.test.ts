@@ -105,4 +105,11 @@ describe('verifierHttp', () => {
       anchorTransactionHash: 'c57ffa8105404e72ceae4165bb257d966e48e5d829a113b0a499aee678c39daf',
     });
   });
+
+  it('a missing or non-object proof is refused as invalid without calling the verifier or throwing', async () => {
+    let called = false;
+    const a = createVerifierHttp({ baseUrl: 'http://v.test', minAgeYears: 18, fetchImpl: (async () => { called = true; return { ok: true, status: 200, json: async () => ({}) }; }) as unknown as typeof fetch });
+    for (const bad of [null, undefined, 'x', 5]) expect(await a.verify(bad, 'c')).toEqual({ valid: false, ageOk: false, challenge: '' });
+    expect(called).toBe(false);
+  });
 });
