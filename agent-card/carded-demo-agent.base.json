@@ -3,7 +3,7 @@
   "name": "Carded demo shopping agent",
   "description": "A demo shopping agent used to exercise Carded, a merchant-side check for AI buyers of age-restricted goods. It presents its registry badge, an owner-signed spend mandate and an order-bound proof from its owner's Concordium ID. It is a testnet demo and does not buy real goods.",
   "version": "0.1.0",
-  "provider": { "organization": "Carded (hackathon project)", "url": "https://github.com/REPLACE-AFTER-REPO-IS-PUBLIC" },
+  "provider": { "organization": "Carded (hackathon project)", "url": "https://github.com/mokshupadhyay/carded" },
   "defaultInputModes": ["text/plain"],
   "defaultOutputModes": ["text/plain"],
   "skills": [
