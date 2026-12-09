@@ -7,3 +7,6 @@ keys/
 *.log
 .DS_Store
 owner-keys.json
+
+receipt-key.txt
+receipts.jsonl

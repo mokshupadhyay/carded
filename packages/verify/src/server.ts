@@ -52,6 +52,8 @@ export function startServer(opts: ServerOptions, port: number): Server {
     const send = (status: number, body: unknown) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
     if (req.method === 'GET' && req.url === '/health') return send(200, { ok: true });
     if (req.method === 'GET' && req.url === '/audit') return send(200, opts.merchant.audit ?? []);
+    // Public on purpose: anyone can verify the chain with the merchant's public key. Receipts hold no personal data.
+    if (req.method === 'GET' && req.url === '/receipts' && opts.merchant.receipts) return send(200, { publicKey: opts.merchant.receipts.publicKey, head: opts.merchant.receipts.head, receipts: opts.merchant.receipts.receipts });
     const route = req.method === 'POST' && (req.url === '/orders' || req.url === '/verification-request') ? req.url : undefined;
     if (!route) return send(404, { error: 'not found' });
     let data = '';

@@ -18,6 +18,7 @@
   "license": "MIT",
   "bin": {
     "carded-judge": "dist/src/judgeCli.js",
-    "carded-serve": "dist/src/serveCli.js"
+    "carded-serve": "dist/src/serveCli.js",
+    "carded-receipts": "dist/src/receiptsCli.js"
   }
 }

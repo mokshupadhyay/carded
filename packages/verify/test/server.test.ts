@@ -51,3 +51,19 @@ describe('POST /verification-request', () => {
     expect(JSON.stringify(out.body)).toContain('500');
   });
 });
+
+describe('GET /receipts', () => {
+  it('serves the signed chain publicly, and it verifies with the published key', async () => {
+    const { startServer } = await import('../src/server.js');
+    const { ReceiptLog, newReceiptSeed, verifyReceipts } = await import('../src/receipts.js');
+    const receipts = new ReceiptLog(newReceiptSeed());
+    receipts.append(1, 'o-1', 'agent-1', { allow: false, code: 'OVER_LIMIT', detail: 'x' });
+    const server = startServer({ merchant: { policy: { merchantId: 'm' }, deps: {} as never, receipts }, request: opts() as never }, 0);
+    await new Promise((r) => server.once('listening', r));
+    const { port } = server.address() as { port: number };
+    const body = (await (await fetch(`http://127.0.0.1:${port}/receipts`)).json()) as { publicKey: string; receipts: never[] };
+    server.close();
+    expect(body.receipts).toHaveLength(1);
+    expect(verifyReceipts(body.receipts, body.publicKey).ok).toBe(true);
+  });
+});

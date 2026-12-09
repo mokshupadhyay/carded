@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { HttpRegistry } from './registryHttp.js';
+import { ReceiptLog, newReceiptSeed } from './receipts.js';
 import { MemoryNonceStore } from './nonceStore.js';
 import { startServer } from './server.js';
 import { createVerifierHttp } from './verifierHttp.js';
@@ -29,6 +30,12 @@ const issuers = env('IDENTITY_PROVIDERS', 'did:ccd:testnet:idp:0,did:ccd:testnet
 // The registry gives the owner as an account address, but mandates are signed with the key, so the two must be linked.
 const owners = JSON.parse(readFileSync(env('OWNER_KEYS_FILE', 'owner-keys.json'), 'utf8')) as Record<string, string>;
 
+// The receipt signing key is the merchant's own. First run creates it (mode 600) next to the receipt log.
+const keyFile = env('RECEIPT_KEY_FILE', 'receipt-key.txt');
+if (!existsSync(keyFile)) writeFileSync(keyFile, newReceiptSeed(), { mode: 0o600 });
+const receipts = new ReceiptLog(readFileSync(keyFile, 'utf8').trim(), env('RECEIPT_LOG_FILE', 'receipts.jsonl'));
+console.log(`receipts: public key ${receipts.publicKey} (publish this so others can verify)`);
+
 const audit: AuditEntry[] = [];
 const server = startServer({
   merchant: {
@@ -40,6 +47,7 @@ const server = startServer({
       now: () => Math.floor(Date.now() / 1000),
     },
     audit,
+    receipts,
   },
   request: { verifierUrl, merchantId, issuers, minAgeYears, country },
 }, num('PORT', 3000));
